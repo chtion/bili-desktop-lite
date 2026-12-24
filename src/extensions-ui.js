@@ -6,11 +6,12 @@ const Extensions=(()=>{
     const slot=$('extension-slot');
     if(!mode||!slot)return;
     const rect=slot.getBoundingClientRect();
-    window.bili.command('extension-layout',{mode,x:rect.left,y:rect.top,w:rect.width,h:rect.height,
+    window.bili.command('extension-layout',{mode,wide:liveWide,collapsed:chatFolded,x:rect.left,y:rect.top,w:rect.width,h:rect.height,
       visible:!slot.hidden&&!$('settings-dialog').open&&$('account-panel').hidden&&!$('action-dialog').open});
   }
   function leave() {
     if(!mode)return;
+    liveWide=false;document.documentElement.classList.remove('live-wide');
     mode=null;panel=null;editing=null;panelMarkup='';epoch++;
     observer?.disconnect();
     $('workspace').classList.remove('embedded-workspace');
@@ -179,22 +180,48 @@ const Extensions=(()=>{
     try {await window.bili.api('live-room',{id:route.roomId});}
     catch(error){if(turn===epoch&&mode==='live')setTabNotice(error.message);}
   }
+  let liveWide=false,chatFolded=false;
+  function displayLive(wide){
+    if(mode!=='live')return;
+    liveWide=wide;
+    document.documentElement.classList.toggle('live-wide',wide);
+    const chat=$('live-chat-toggle'),toggle=$('live-wide-toggle');
+    chat.textContent=chatFolded?'展开弹幕栏':'收起弹幕栏';
+    chat.setAttribute('aria-expanded',String(!chatFolded));
+    toggle.textContent=wide?'退出网页全屏':'网页全屏';
+    toggle.setAttribute('aria-pressed',String(wide));
+    layout();
+  }
   function mountLive() {
     mountPage('live',`<section class="extension-frame live-room-frame" aria-label="B 站直播">
       <div class="live-room-toolbar"><button type="button" class="icon-button live-room-back" aria-label="返回直播列表" title="返回直播列表" data-back>${icon('back')}</button>
         <div class="live-room-copy"><strong title="${esc(route.roomTitle)}">${esc(route.roomTitle)}</strong>
           ${route.roomAuthor?`<small>${esc(route.roomAuthor)}</small>`:''}</div>
+        <button type="button" class="subtle-button" id="live-chat-toggle" title="仅切换右侧弹幕栏，保留屏上弹幕"></button>
+        <button type="button" class="subtle-button" id="live-wide-toggle"></button>
         <button type="button" class="icon-button" data-refresh aria-label="刷新直播间" title="刷新直播间">${icon('refresh')}</button></div>
       <div class="extension-body"><div class="extension-page"><div id="extension-slot" hidden></div>
         <div id="extension-notice" class="extension-notice" role="status"></div></div></div></section>`);
+    chatFolded=storage.read('live-chat-folded',false)===true;
+    $('live-chat-toggle').onclick=()=>{
+      chatFolded=!chatFolded;
+      storage.write('live-chat-folded',chatFolded);
+      displayLive(liveWide);
+    };
+    $('live-wide-toggle').onclick=()=>displayLive(!liveWide);
+    displayLive(false);
     return refreshLive();
   }
   function event(type,value) {
     if(type==='browser-state'){browserState=value;renderBrowser();return true;}
     if(type==='browser-downloads'){downloads=value;renderDownloads();return true;}
     if(type==='browser-library-error'){toast(value);return true;}
+    if(mode==='live'&&type==='live-site-web'){displayLive(value);return true;}
+    if(mode==='live'&&type==='escape'&&liveWide&&!$('settings-dialog').open&&!$('action-dialog').open&&$('account-panel').hidden){
+      displayLive(false);return true;
+    }
     if(type==='live-state'){
-      if(mode==='live'&&route.roomId===value.id)setTabNotice(value.error||(value.loading?'正在打开直播间…':''));
+      if(mode==='live'&&route.roomId===value.id)setTabNotice(value.error||'');
       return true;
     }
     if(mode==='browser'&&['focus-address','focus-search'].includes(type)){focusAddress();return true;}

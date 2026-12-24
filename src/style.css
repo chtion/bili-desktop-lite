@@ -904,3 +904,13 @@ button:disabled { cursor: default; }
   .drama-stage { height: max(230px,calc(100vh - 240px)); }
   .drama-toolbar { flex-wrap: wrap; }
 }
+
+/* Live web fullscreen keeps window controls in the caption row. */
+.workspace.embedded-workspace:has(.live-room-frame) { transition:none }
+.live-wide .sidebar,.live-wide .topbar { visibility:hidden }
+.live-wide .workspace.embedded-workspace { inset:0; padding:0; transition:none }
+.live-wide .live-room-frame { border:0; border-radius:0 }
+.live-wide .live-room-toolbar { height:46px; min-height:46px; padding:0 max(215px,calc(var(--caption-edge) + 85px)) 0 8px; -webkit-app-region:drag }
+.live-wide .live-room-copy small { display:none }
+.live-room-toolbar button { flex:none; white-space:nowrap }
+.live-room-toolbar button:focus-visible { outline:2px solid var(--accent); outline-offset:1px }

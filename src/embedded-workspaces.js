@@ -58,12 +58,17 @@ function createEmbeddedWorkspaces(window,send,biliSession,bindKeys) {
     }
     activeView=next;
   }
+  function syncDisplay(){
+    if(live?.ready&&layout?.mode==='live'&&!live.view.webContents.isDestroyed())
+      live.view.webContents.send('live-display',{web:layout.wide,collapsed:layout.collapsed});
+  }
   function setLayout(value) {
     if(!['browser','live'].includes(value?.mode)){layout=null;syncView();closeLive();return;}
     const valid=['x','y','w','h'].every(key=>Number.isFinite(value[key]));
     if(!valid)return;
-    layout={mode:value.mode,visible:value.visible===true,x:Math.max(0,Math.ceil(value.x)),
+    layout={mode:value.mode,wide:value.wide===true,collapsed:value.collapsed===true,visible:value.visible===true,x:Math.max(0,Math.ceil(value.x)),
       y:Math.max(46,Math.ceil(value.y)),w:Math.max(0,Math.floor(value.w)),h:Math.max(0,Math.floor(value.h))};
+    syncDisplay();
     syncView();
   }
   function closeLive() {
@@ -79,7 +84,7 @@ function createEmbeddedWorkspaces(window,send,biliSession,bindKeys) {
       live=null;
       syncView();previous.view.webContents.close();
     }
-    const view=new WebContentsView({webPreferences:{session:biliSession,sandbox:true,contextIsolation:true,
+    const view=new WebContentsView({webPreferences:{session:biliSession,preload:require('node:path').join(__dirname,'live-view.js'),sandbox:true,contextIsolation:true,
       nodeIntegration:false,webSecurity:true}});
     const contents=view.webContents,item=live={view,url,error:''};
     contents.setAudioMuted(true);
@@ -92,6 +97,18 @@ function createEmbeddedWorkspaces(window,send,biliSession,bindKeys) {
       return {action:'deny'};
     });
     bindKeys(contents);
+    contents.ipc.on('live-site-web',(event,wide)=>{
+      if(live===item&&event.senderFrame===contents.mainFrame&&allowed(contents.getURL())&&typeof wide==='boolean')
+        send('live-site-web',wide);
+    });
+    contents.on('dom-ready',()=>{
+      if(live!==item||!allowed(contents.getURL()))return;
+      contents.insertCSS(require('node:fs').readFileSync(require('node:path').join(__dirname,'live-view.css'),'utf8'),{cssOrigin:'user'}).catch(()=>{});
+      item.ready=true;syncDisplay();
+    });
+    contents.on('did-start-navigation',(_event,_url,inPlace,mainFrame)=>{
+      if(mainFrame&&!inPlace)item.ready=false;
+    });
     function report(error='') {
       if(live!==item)return;
       item.error=error;syncView();

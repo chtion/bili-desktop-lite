@@ -1,0 +1,27 @@
+/* Only the official live-room view receives these rules. */
+.lite-live-fold #aside-area-vm { display:none!important }
+.lite-live-fold .player-and-aside-area #player-ctnr { width:100%!important; margin-right:0!important }
+html.lite-live-wide, .lite-live-wide body { overflow:hidden!important; min-width:0!important }
+.lite-live-wide { --lite-chat:clamp(245px,24vw,320px) }
+.lite-live-wide.lite-live-fold { --lite-chat:0px }
+.lite-live-wide .app-body:has(#player-ctnr) {
+ position:fixed!important; inset:0!important; width:100vw!important; height:100vh!important;
+ min-width:0!important; margin:0!important; padding:0!important; z-index:9999!important; background:#000;
+}
+.lite-live-wide .player-and-aside-area { width:100%!important; height:100%!important; min-width:0!important }
+.lite-live-wide .player-and-aside-area #player-ctnr {
+ width:calc(100vw - var(--lite-chat))!important; height:100vh!important; min-width:0!important;
+ margin:0!important; padding:0!important;
+}
+.lite-live-wide #head-info-vm,.lite-live-wide #gift-control-vm { display:none!important }
+.lite-live-wide #player-ctnr :is(.fullscreen-container-paddingbox,#fullscreen-container,.player-section,#live-player-ctnr) {
+ position:absolute!important; inset:0!important; width:100%!important; height:100%!important;
+ padding:0!important; margin:0!important; min-width:0!important; min-height:0!important;
+ max-height:none!important; max-width:none!important; border-radius:0!important;
+}
+.lite-live-wide #live-player-ctnr video { object-fit:contain!important }
+.lite-live-wide:not(.lite-live-fold) #aside-area-vm {
+ display:block!important; position:absolute!important; inset:0 0 0 auto!important;
+ width:var(--lite-chat)!important; height:100vh!important; min-width:0!important; transform:none!important;
+}
+.lite-live-wide #player-ctnr #fullscreen-container .player-section { height:100vh!important; min-height:100vh!important; bottom:0!important }

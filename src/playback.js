@@ -4,6 +4,7 @@ shaka.polyfill.installAll();
 shaka.net.NetworkingEngine.registerScheme('bili-app', shaka.net.HttpFetchPlugin.parse, shaka.net.NetworkingEngine.PluginPriority.APPLICATION, true);
 const NativePlayer = (() => {
   let current = null, revision = 0, suspended=false;
+  const partPreferences=new WeakMap();
   function setSuspended(value){suspended=value;if(value)current?.art?.video?.pause();}
   function destroy() {
     revision++;
@@ -77,10 +78,14 @@ const NativePlayer = (() => {
           if(!suspended)video.play().catch(() => status('点击播放，开始观看'));
         } catch { if (!state.disposed) status('视频加载失败，请重试或登录后再播放。'); }
       };
+      // One detail view owns the preferences, even across rapid part changes.
+      const shared=!options.getSource&&!options.swipe&&metadata?.pages?.length>1;
+      const prefs=(shared&&partPreferences.get(metadata))||{speed:1,language:null};
+      if(shared)partPreferences.set(metadata,prefs);
       const speeds=[0.5,0.75,1,1.25,1.5,1.75,2,2.5,3,3.5,4];
-      const rate=playerMenu(state,'倍速',speeds.map(speed=>({label:`${speed}×`,speed})),item=>{state.art.playbackRate=item.speed;},2);
+      const rate=playerMenu(state,'倍速',speeds.map(speed=>({label:`${speed}×`,speed})),item=>{prefs.speed=item.speed;state.art.playbackRate=item.speed;},speeds.indexOf(prefs.speed));
       let selectSubtitle=()=>{};
-      const subtitles=playerMenu(state,'字幕',[{label:'正在加载字幕…',disabled:true}],item=>selectSubtitle(item));
+      const subtitles=playerMenu(state,'字幕',[{label:'正在加载字幕…',disabled:true}],item=>{prefs.language=item.track?.language??null;selectSubtitle(item);});
       state.art = new Artplayer({
         container, url: source.url, type: source.type, customType: {mpd:loadAdaptive,hls:loadAdaptive},
         lang:'zh-cn', theme:'#ef608d', volume:0.7, autoplay:!suspended, autoSize:false,
@@ -102,6 +107,13 @@ const NativePlayer = (() => {
       });
       state.art.on('video:playing',()=>{if(suspended)state.art.video.pause();status('');});
       const video=state.art.video;
+      if(shared&&prefs.speed!==1){
+        video.defaultPlaybackRate=prefs.speed;
+        const restore=()=>{if(!state.disposed)video.playbackRate=prefs.speed;};
+        restore();
+        video.addEventListener('loadedmetadata',restore,{once:true});
+        video.addEventListener('playing',restore,{once:true});
+      }
       state.menuEvents=new AbortController();
       document.addEventListener('pointerdown',event=>{if(!event.target.closest('.bili-player-picker'))dismissMenu();},{signal:state.menuEvents.signal});
       state.saveProgress=options.track ? options.track(video) : PlaybackProgress.track(state,metadata,part,video);
@@ -126,7 +138,10 @@ const NativePlayer = (() => {
       window.bili.api('subtitle-tracks',{bvid:source.bvid,cid:source.cid,aid:source.aid,episodeId}).then(result=>{
         if(state.disposed)return;
         const choices=result.tracks.length?[{label:'关闭'},...result.tracks.map(track=>({label:track.label+(track.ai?' · AI':''),track}))]:[{label:result.needLogin?'登录后查看字幕':'暂无可用字幕',disabled:true}];
-        subtitles.replace(choices);
+        const selected=prefs.language===null||!result.tracks.length?0:
+          Math.max(1,choices.findIndex(item=>item.track?.language===prefs.language));
+        subtitles.replace(choices,selected);
+        if(selected)selectSubtitle(choices[selected]);
         if(!options.swipe)renderPlayerDetails(result);
       }).catch(()=>{if(!state.disposed)subtitles.replace([{label:'暂时无法加载字幕',disabled:true}]);});
     } catch (e) { if(turn===revision)onStatus(e.message); }

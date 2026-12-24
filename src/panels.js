@@ -97,9 +97,9 @@ async function playNextPart(state,turn,part) {
   const stillActive=()=>appPreferences.detailAutoNext&&activeVideo&&turn===generation&&NativePlayer.current===state&&state.art.video.ended;
   if(!stillActive())return;
   const {pages,collection,episodeId,bvid}=activeVideo;
-  const partIndex=pages.findIndex(p=>p.page===part);
+  const partIndex=pages.findIndex(p=>Number(p.page)===Number(part));
   const upcoming=partIndex>=0?pages[partIndex+1]:null;
-  if(upcoming){startPart(upcoming.page,0);return;}
+  if(upcoming){startPart(Number(upcoming.page),0);return;}
   if(!collection)return;
   const matches=item=>episodeId?item.episodeId===episodeId:item.bvid===bvid;
   const afterCurrent=queue=>{
